@@ -1,6 +1,7 @@
 ---
 import { useTranslations } from '../i18n/utils';
 import type { Lang } from '../i18n/ui';
+import photo from '../assets/photo.jpg';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -9,12 +10,18 @@ const t = useTranslations(lang);
 
 <section id="hero">
   <div class="hero-content container">
-    <div class="hero-label">// {t.hero.label}</div>
-    <h1 class="hero-name" id="hero-name" aria-label="P3RIK"></h1>
-    <p class="hero-sub" id="hero-sub" aria-label={t.hero.subtitle} data-subtitle={t.hero.subtitle}></p>
-    <div class="hero-actions">
-      <a href="#projects" class="hero-cta">{t.hero.cta}</a>
-      <a href="#contact" class="hero-secondary">{t.hero.secondary}</a>
+    <div class="hero-text">
+      <div class="hero-label">// {t.hero.label}</div>
+      <h1 class="hero-name" id="hero-name" aria-label="P3RIK"></h1>
+      <p class="hero-sub" id="hero-sub" aria-label={t.hero.subtitle} data-subtitle={t.hero.subtitle}></p>
+      <div class="hero-actions">
+        <a href="#projects" class="hero-cta">{t.hero.cta}</a>
+        <a href="#contact" class="hero-secondary">{t.hero.secondary}</a>
+      </div>
+    </div>
+
+    <div class="hero-photo">
+      <img src={photo.src} alt="Maksym Perepelytsia" width={photo.width} height={photo.height} loading="eager" />
     </div>
 
     <div class="corner tl" aria-hidden="true"></div>
@@ -37,6 +44,59 @@ const t = useTranslations(lang);
     position: relative;
     padding-top: 60px;
     padding-bottom: 80px;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 0.78fr);
+    align-items: center;
+    gap: 48px;
+  }
+
+  /* Text column slides from centre to left when the intro finishes. */
+  .hero-text {
+    transform: translateX(20%);
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  #hero.revealed .hero-text {
+    transform: translateX(0);
+  }
+
+  /* Photo emerges from centre, fades in, settles right. */
+  .hero-photo {
+    --clip: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px));
+    position: relative;
+    justify-self: end;
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 3 / 4;
+    opacity: 0;
+    transform: translateX(-45%) scale(0.92);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+  }
+
+  #hero.revealed .hero-photo {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+
+  .hero-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    clip-path: var(--clip);
+  }
+
+  /* Offset accent frame echoing the angular cut. */
+  .hero-photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translate(14px, 14px);
+    border: 1px solid var(--color-accent);
+    clip-path: var(--clip);
+    opacity: 0.45;
+    z-index: -1;
   }
 
   .hero-label {
@@ -128,13 +188,22 @@ const t = useTranslations(lang);
     text-transform: uppercase;
     color: var(--color-muted);
     padding-bottom: 2px;
-    border-bottom: 1px solid transparent;
+    /* Permanent underline. */
+    border-bottom: 1px solid var(--color-accent);
     transition: color 0.2s, border-color 0.2s;
   }
 
   .hero-secondary:hover {
     color: var(--color-text);
-    border-color: var(--color-border);
+    border-color: var(--color-accent);
+    animation: glitch 0.25s steps(2) 1;
+  }
+
+  @keyframes glitch {
+    0%   { text-shadow: -2px 0 var(--color-accent), 2px 0 rgba(255, 0, 200, 0.4); }
+    33%  { text-shadow: 2px 0 var(--color-accent), -2px 0 rgba(0, 200, 255, 0.4); }
+    66%  { text-shadow: -1px 0 rgba(0, 200, 255, 0.6), 1px 0 rgba(255, 0, 200, 0.4); }
+    100% { text-shadow: none; }
   }
 
   /* Pixel corner decorations */
@@ -185,9 +254,51 @@ const t = useTranslations(lang);
   }
 
   @media (max-width: 768px) {
+    .hero-content {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    /* Label, name and subtitle stay left; buttons centre. */
     .hero-actions {
       flex-direction: column;
-      align-items: flex-start;
+      align-items: center;
+    }
+
+    /* No horizontal slide on mobile — just a vertical fade-in below. */
+    .hero-text,
+    #hero.revealed .hero-text {
+      transform: none;
+    }
+
+    .hero-photo {
+      max-width: 240px;
+      margin-top: 44px;
+      justify-self: center;
+      transform: translateY(20px);
+    }
+
+    #hero.revealed .hero-photo {
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-text,
+    #hero.revealed .hero-text {
+      transform: none;
+      transition: none;
+    }
+
+    .hero-photo,
+    #hero.revealed .hero-photo {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+
+    .hero-secondary:hover {
+      animation: none;
     }
   }
 </style>
@@ -231,7 +342,7 @@ const t = useTranslations(lang);
       heroName.appendChild(span);
     });
 
-    // Typewriter subtitle
+    // Typewriter subtitle — on completion, reveal the photo.
     heroSub.style.opacity = '1';
     let charIndex = 0;
     const typeInterval = setInterval(() => {
@@ -240,6 +351,8 @@ const t = useTranslations(lang);
         charIndex++;
       } else {
         clearInterval(typeInterval);
+        const hero = document.getElementById('hero');
+        if (hero) setTimeout(() => hero.classList.add('revealed'), 250);
       }
     }, 42);
   }
@@ -249,24 +362,55 @@ const t = useTranslations(lang);
   let heroSection: HTMLElement | null = null;
   let heroContent: HTMLElement | null = null;
 
+  // Parallax is desktop + motion-OK only — on phones it fights the address-bar
+  // resize and reads as jank. matchMedia is re-evaluated live so rotating the
+  // device or resizing flips it without reload.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isMobile = window.matchMedia('(max-width: 768px)');
+  const parallaxEnabled = () => !reduceMotion.matches && !isMobile.matches;
+
+  let ticking = false;
+
+  function applyParallax() {
+    ticking = false;
+    if (!heroSection || !heroContent) return;
+    if (!parallaxEnabled()) {
+      // Make sure no stale inline transform is left behind.
+      heroContent.style.transform = '';
+      heroContent.style.opacity = '';
+      return;
+    }
+    const scrollY = window.scrollY;
+    const heroHeight = heroSection.offsetHeight;
+    if (scrollY < heroHeight) {
+      const progress = scrollY / heroHeight;
+      // translate3d keeps it on the compositor → no layout thrash on scroll.
+      heroContent.style.transform = `translate3d(0, ${scrollY * 0.25}px, 0)`;
+      heroContent.style.opacity = `${1 - progress * 1.4}`;
+    }
+  }
+
   window.addEventListener(
     'scroll',
     () => {
-      if (!heroSection || !heroContent) return;
-      const scrollY = window.scrollY;
-      const heroHeight = heroSection.offsetHeight;
-      if (scrollY < heroHeight) {
-        const progress = scrollY / heroHeight;
-        heroContent.style.transform = `translateY(${scrollY * 0.25}px)`;
-        heroContent.style.opacity = `${1 - progress * 1.4}`;
+      // Coalesce scroll events into one paint per frame.
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(applyParallax);
       }
     },
     { passive: true }
   );
 
+  // Reset transform when crossing the mobile breakpoint either way.
+  isMobile.addEventListener('change', applyParallax);
+  reduceMotion.addEventListener('change', applyParallax);
+
   function setup() {
     heroSection = document.getElementById('hero');
     heroContent = heroSection?.querySelector('.hero-content') as HTMLElement | null;
+    // Reset reveal so the intro + photo animation replays after navigation.
+    heroSection?.classList.remove('revealed');
     initHero();
   }
 
