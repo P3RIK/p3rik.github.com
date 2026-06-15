@@ -1,6 +1,6 @@
 ---
 import { useTranslations } from '../i18n/utils';
-import { skills, stats, type Lang } from '../i18n/ui';
+import { skillGroups, stats, type Lang } from '../i18n/ui';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -23,11 +23,16 @@ const t = useTranslations(lang);
 
       <div class="about-skills reveal" style="--delay: 0.15s">
         <div class="skills-label">{t.about.skillsLabel}</div>
-        <div class="skills-grid">
-          {skills.map((skill) => (
-            <span class="skill-chip">{skill}</span>
-          ))}
-        </div>
+        {skillGroups.map((group, i) => (
+          <div class="skill-group" data-cat={group.key}>
+            <div class="skill-group-label">{t.about.skillGroupLabels[i]}</div>
+            <div class="skills-grid">
+              {group.tech.map((tech) => (
+                <span class="skill-chip">{tech}</span>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
 
@@ -77,7 +82,28 @@ const t = useTranslations(lang);
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--color-accent);
-    margin-bottom: 20px;
+    margin-bottom: 24px;
+  }
+
+  /* Per-category accent — distinguishes the three skill groups. */
+  .skill-group {
+    --cat: var(--color-accent);
+    margin-bottom: 22px;
+  }
+  .skill-group[data-cat='also'] { --cat: #38bdf8; }   /* cyan */
+  .skill-group[data-cat='aiml'] { --cat: #c084fc; }   /* violet */
+
+  /* Deeper variants for contrast on the light theme. */
+  :global(:root[data-theme='light']) .skill-group[data-cat='also'] { --cat: #0284c7; }
+  :global(:root[data-theme='light']) .skill-group[data-cat='aiml'] { --cat: #7c3aed; }
+
+  .skill-group-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cat);
+    margin-bottom: 10px;
   }
 
   .skills-grid {
@@ -91,14 +117,17 @@ const t = useTranslations(lang);
     font-size: 11px;
     letter-spacing: 0.08em;
     padding: 6px 14px;
-    border: 1px solid var(--color-border);
-    color: var(--color-muted);
-    transition: border-color 0.2s, color 0.2s;
+    /* Readable contrast in both themes: soft-text + filled chip + stronger border. */
+    background: var(--color-chip-bg);
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-text-soft);
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
   }
 
   .skill-chip:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--cat);
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 16%, transparent);
   }
 
   .about-stats {
@@ -144,6 +173,13 @@ const t = useTranslations(lang);
     .about-stats {
       grid-template-columns: 1fr;
       margin-top: 56px;
+    }
+
+    /* Larger, fuller chips for legibility on small screens. */
+    .skill-chip {
+      font-size: 12px;
+      padding: 7px 13px;
+      color: var(--color-text);
     }
   }
 </style>
