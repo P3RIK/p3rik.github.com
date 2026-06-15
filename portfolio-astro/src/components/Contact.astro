@@ -11,7 +11,7 @@ const t = useTranslations(lang);
   <div class="container">
     <div class="contact-inner">
       <div class="contact-header reveal">
-        <div class="section-label">// 04 — {t.contact.label}</div>
+        <div class="section-label">// 06 — {t.contact.label}</div>
         <h2 class="section-title">{t.contact.titleLine1}<br />{t.contact.titleLine2}</h2>
       </div>
 
@@ -39,7 +39,7 @@ const t = useTranslations(lang);
 <footer class="site-footer">
   <div class="container">
     <span class="footer-text">
-      {t.contact.footerPrefix} <a href="https://astro.build" target="_blank" rel="noopener">Astro</a> &amp; <a href="https://github.com/chenglou/pretext" target="_blank" rel="noopener">pretext</a> — Maksym Perepelytsia 2025
+      {t.contact.footerPrefix} <a href="https://astro.build" target="_blank" rel="noopener">Astro</a> &amp; <a href="https://github.com/chenglou/pretext" target="_blank" rel="noopener">pretext</a> — Maksym Perepelytsia 2026
     </span>
   </div>
 </footer>
@@ -96,6 +96,11 @@ const t = useTranslations(lang);
     font-size: 16px;
     color: var(--color-text);
     flex: 1;
+    /* Without min-width:0 a flex item won't shrink below its content; the long
+       no-break email then pushed its arrow further right than the others.
+       Let it shrink/wrap so every arrow lands on the same right edge. */
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .link-arrow {
