@@ -1,0 +1,113 @@
+<div id="cursor-ring" aria-hidden="true"></div>
+<div id="cursor-dot" aria-hidden="true"></div>
+
+<style>
+  #cursor-ring,
+  #cursor-dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+
+  #cursor-ring {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--color-accent);
+    border-radius: 50%;
+    opacity: 0;
+    transition: width 0.2s ease, height 0.2s ease, opacity 0.3s ease;
+  }
+
+  #cursor-dot {
+    width: 4px;
+    height: 4px;
+    background: var(--color-accent);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  @media (hover: none) {
+    #cursor-ring,
+    #cursor-dot {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  // Module-level state. Nodes are re-queried each page load because
+  // ClientRouter swaps the <body> (and these nodes) on navigation.
+  let ring: HTMLElement | null = null;
+  let dot: HTMLElement | null = null;
+  let mouseX = -200, mouseY = -200;
+  let ringX = -200, ringY = -200;
+  let visible = false;
+  let rafId = 0;
+
+  // `document` survives navigation, so register pointer listeners once.
+  document.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    if (!dot) return;
+    if (!visible) {
+      visible = true;
+      if (ring) ring.style.opacity = '0.55';
+      dot.style.opacity = '1';
+    }
+    dot.style.transform = `translate(calc(-50% + ${mouseX}px), calc(-50% + ${mouseY}px))`;
+  });
+
+  document.addEventListener('mouseleave', () => {
+    visible = false;
+    if (ring) ring.style.opacity = '0';
+    if (dot) dot.style.opacity = '0';
+  });
+
+  function loop() {
+    if (ring) {
+      ringX += (mouseX - ringX) * 0.14;
+      ringY += (mouseY - ringY) * 0.14;
+      ring.style.transform = `translate(calc(-50% + ${ringX}px), calc(-50% + ${ringY}px))`;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function bindInteractive() {
+    document.querySelectorAll('a, button').forEach((el) => {
+      el.addEventListener('mouseenter', () => {
+        if (!ring) return;
+        ring.style.width = '44px';
+        ring.style.height = '44px';
+        ring.style.opacity = '0.35';
+      });
+      el.addEventListener('mouseleave', () => {
+        if (!ring) return;
+        ring.style.width = '28px';
+        ring.style.height = '28px';
+        ring.style.opacity = '0.55';
+      });
+    });
+  }
+
+  function setup() {
+    ring = document.getElementById('cursor-ring');
+    dot = document.getElementById('cursor-dot');
+    // Carry visibility onto the freshly-swapped nodes.
+    if (visible && ring && dot) {
+      ring.style.opacity = '0.55';
+      dot.style.opacity = '1';
+      dot.style.transform = `translate(calc(-50% + ${mouseX}px), calc(-50% + ${mouseY}px))`;
+    }
+    bindInteractive();
+    cancelAnimationFrame(rafId);
+    loop();
+  }
+
+  // astro:page-load fires on the initial load AND after every navigation.
+  document.addEventListener('astro:page-load', setup);
+</script>

@@ -1,0 +1,346 @@
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<style>
+  #bg-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+</style>
+
+<script>
+// Re-queried per page load (ClientRouter swaps the canvas on navigation).
+let canvas = document.getElementById('bg-canvas') as HTMLCanvasElement;
+let ctx = canvas.getContext('2d')!;
+let rafId = 0;
+
+// ── ACCENT COLOR (reads --color-accent, reacts to theme/picker) ────
+let accentRGB = '0,255,136';
+
+function hexToRgb(hex: string): string {
+  let h = hex.trim().replace('#', '');
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const n = parseInt(h, 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
+
+function readAccent() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
+  if (v.startsWith('#')) accentRGB = hexToRgb(v);
+  else {
+    const m = v.match(/\d+/g);
+    if (m && m.length >= 3) accentRGB = `${m[0]},${m[1]},${m[2]}`;
+  }
+}
+
+readAccent();
+window.addEventListener('accentchange', readAccent);
+window.addEventListener('themechange', readAccent);
+
+// ── 3D GEOMETRY ───────────────────────────────────────────────────
+type V3 = readonly [number, number, number];
+type E2 = readonly [number, number];
+
+const CUBE_V: V3[] = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+const CUBE_E: E2[] = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+
+const OCT_V: V3[] = [[0,1.4,0],[0,-1.4,0],[1.4,0,0],[-1.4,0,0],[0,0,1.4],[0,0,-1.4]];
+const OCT_E: E2[] = [[0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,4],[4,3],[3,5],[5,2]];
+
+const S2 = 1 / Math.sqrt(2);
+const TETRA_V: V3[] = [[1,0,-S2],[-1,0,-S2],[0,1,S2],[0,-1,S2]];
+const TETRA_E: E2[] = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+
+const Q = 0.42;
+const TESS_V: V3[] = [
+  [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],
+  [-Q,-Q,-Q],[Q,-Q,-Q],[Q,Q,-Q],[-Q,Q,-Q],[-Q,-Q,Q],[Q,-Q,Q],[Q,Q,Q],[-Q,Q,Q],
+];
+const TESS_E: E2[] = [
+  [0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7],
+  [8,9],[9,10],[10,11],[11,8],[12,13],[13,14],[14,15],[15,12],[8,12],[9,13],[10,14],[11,15],
+  [0,8],[1,9],[2,10],[3,11],[4,12],[5,13],[6,14],[7,15],
+];
+
+type WireType = 'cube' | 'oct' | 'tetra' | 'tess';
+const WIRE: Record<WireType, { v: V3[]; e: E2[] }> = {
+  cube:  { v: CUBE_V,  e: CUBE_E  },
+  oct:   { v: OCT_V,   e: OCT_E   },
+  tetra: { v: TETRA_V, e: TETRA_E },
+  tess:  { v: TESS_V,  e: TESS_E  },
+};
+
+function rot3([x, y, z]: V3, rx: number, ry: number, rz: number): V3 {
+  const czz = Math.cos(rz), szz = Math.sin(rz);
+  const x1 = x * czz - y * szz, y1 = x * szz + y * czz;
+  const cxx = Math.cos(rx), sxx = Math.sin(rx);
+  const y2 = y1 * cxx - z * sxx, z2 = y1 * sxx + z * cxx;
+  const cyy = Math.cos(ry), syy = Math.sin(ry);
+  return [x1 * cyy + z2 * syy, y2, -x1 * syy + z2 * cyy];
+}
+
+// ── SHAPE TYPES ───────────────────────────────────────────────────
+type Kind = 'iso' | 'wire' | 'nestedSq' | 'burst' | 'wave' | 'rings' | 'poly';
+
+interface Shape {
+  x: number; y: number; bvx: number; bvy: number; pvx: number; pvy: number;
+  size: number; op: number; kind: Kind;
+  rx: number; ry: number; rz: number; rxs: number; rys: number; rzs: number;
+  t: number; ts: number;
+  n: number; // multipurpose count (sides / rings / rays / lines)
+  wt: WireType;
+}
+
+// ── DRAW FUNCTIONS ────────────────────────────────────────────────
+const ac = (a: number) => `rgba(${accentRGB},${a.toFixed(3)})`;
+
+function drawIso(s: Shape) {
+  const { x: cx, y: cy, size: sz, op } = s;
+  const w = sz * 0.866, h = sz * 0.5;
+  const T=[cx,cy-sz], R=[cx+w,cy-h], BR=[cx+w,cy+h],
+        B=[cx,cy+sz], BL=[cx-w,cy+h], L=[cx-w,cy-h], M=[cx,cy];
+
+  const face = (pts: number[][], fa: number) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = ac(fa); ctx.fill();
+    ctx.strokeStyle = ac(op); ctx.lineWidth = 1.5; ctx.stroke();
+  };
+  face([T, R, M, L],   op * 0.14);
+  face([R, BR, B, M],  op * 0.06);
+  face([L, M, B, BL],  op * 0.03);
+}
+
+function drawWire(s: Shape) {
+  const { v, e } = WIRE[s.wt];
+  const proj = v.map(vert => {
+    const [x, y, z] = rot3(vert, s.rx, s.ry, s.rz);
+    return { px: s.x + x * s.size, py: s.y + y * s.size, z };
+  });
+  e.forEach(([a, b]) => {
+    const pa = proj[a], pb = proj[b];
+    const depth = ((pa.z + pb.z) * 0.5 + 1.5) / 3;
+    ctx.strokeStyle = ac(s.op * (0.2 + depth * 0.8));
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pa.px, pa.py);
+    ctx.lineTo(pb.px, pb.py);
+    ctx.stroke();
+  });
+}
+
+function drawNestedSq(s: Shape) {
+  for (let i = 0; i < s.n; i++) {
+    const r = s.size * (1 - i * 0.18);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rz + i * (Math.PI / 5));
+    ctx.strokeStyle = ac(s.op * (0.35 + (s.n - i) / s.n * 0.65));
+    ctx.lineWidth = i === 0 ? 1.5 : 1;
+    ctx.strokeRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+}
+
+function drawBurst(s: Shape) {
+  const inner = s.size * 0.26;
+  for (let i = 0; i < s.n; i++) {
+    const a = s.rz + (i / s.n) * Math.PI * 2;
+    ctx.strokeStyle = ac(s.op * (i % 2 === 0 ? 1 : 0.4));
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(s.x + Math.cos(a) * inner, s.y + Math.sin(a) * inner);
+    ctx.lineTo(s.x + Math.cos(a) * s.size,  s.y + Math.sin(a) * s.size);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, inner, 0, Math.PI * 2);
+  ctx.strokeStyle = ac(s.op * 0.35);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawWave(s: Shape) {
+  const W = s.size * 2.4, H = s.size * 1.6;
+  const sp = H / (s.n + 1);
+  ctx.lineWidth = 1;
+  for (let l = 0; l < s.n; l++) {
+    const by = s.y - H * 0.5 + (l + 1) * sp;
+    const amp = sp * 0.55 * Math.sin(((l + 0.5) / s.n) * Math.PI);
+    ctx.strokeStyle = ac(s.op * (0.3 + (l / s.n) * 0.7));
+    ctx.beginPath();
+    let first = true;
+    for (let xo = -W / 2; xo <= W / 2; xo += 5) {
+      const ph = (xo + W / 2) / W;
+      const py = by + Math.sin(ph * Math.PI * 3.5 + s.t + l * 0.7) * amp;
+      if (first) { ctx.moveTo(s.x + xo, py); first = false; }
+      else ctx.lineTo(s.x + xo, py);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawRings(s: Shape) {
+  for (let i = s.n; i >= 1; i--) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size * i / s.n, 0, Math.PI * 2);
+    ctx.strokeStyle = ac(s.op * (0.2 + (i / s.n) * 0.8));
+    ctx.lineWidth = i === s.n ? 1.5 : 1;
+    ctx.stroke();
+  }
+}
+
+function drawPoly(s: Shape) {
+  ctx.strokeStyle = ac(s.op); ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < s.n; i++) {
+    const a = s.rz + (i / s.n) * Math.PI * 2 - Math.PI / 2;
+    i === 0 ? ctx.moveTo(s.x + Math.cos(a) * s.size, s.y + Math.sin(a) * s.size)
+            : ctx.lineTo(s.x + Math.cos(a) * s.size, s.y + Math.sin(a) * s.size);
+  }
+  ctx.closePath(); ctx.stroke();
+}
+
+// ── SHAPE SYSTEM ─────────────────────────────────────────────────
+let shapes: Shape[] = [];
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; decay: number };
+let particles: Particle[] = [];
+let mx = -2000, my = -2000, ltx = -2000, lty = -2000;
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const rns = (m: number) => (Math.random() - 0.5) * 2 * m;
+
+function mk(x: number, y: number, sz: number, op: number, kind: Kind, extra: Partial<Shape> = {}): Shape {
+  return {
+    x, y, bvx: rns(0.22), bvy: rns(0.22), pvx: 0, pvy: 0,
+    size: sz, op, kind,
+    rx: rnd(0, Math.PI * 2), ry: rnd(0, Math.PI * 2), rz: rnd(0, Math.PI * 2),
+    rxs: rns(0.007), rys: rns(0.008), rzs: rns(0.006),
+    t: rnd(0, Math.PI * 2), ts: rnd(0.008, 0.022),
+    n: 4, wt: 'cube',
+    ...extra,
+  };
+}
+
+function initShapes() {
+  const W = canvas.width, H = canvas.height;
+  const gx = () => rnd(W * 0.06, W * 0.94);
+  const gy = () => rnd(H * 0.06, H * 0.94);
+
+  shapes = [
+    // Isometric cubes — varied sizes
+    mk(gx(), gy(), rnd(42,68), rnd(0.22,0.34), 'iso'),
+    mk(gx(), gy(), rnd(32,52), rnd(0.18,0.28), 'iso'),
+    mk(gx(), gy(), rnd(24,42), rnd(0.14,0.24), 'iso'),
+    mk(gx(), gy(), rnd(18,32), rnd(0.12,0.20), 'iso'),
+    // Tesseract (very technical, most complex)
+    mk(gx(), gy(), rnd(30,52), rnd(0.18,0.30), 'wire', { wt: 'tess', rxs: rns(0.005), rys: rns(0.006) }),
+    // Rotating cubes
+    mk(gx(), gy(), rnd(28,48), rnd(0.16,0.28), 'wire', { wt: 'cube', rxs: rns(0.008), rys: rns(0.01) }),
+    mk(gx(), gy(), rnd(24,40), rnd(0.14,0.24), 'wire', { wt: 'cube', rxs: rns(0.007) }),
+    // Octahedron
+    mk(gx(), gy(), rnd(26,44), rnd(0.15,0.26), 'wire', { wt: 'oct', rxs: rns(0.009), rys: rns(0.007) }),
+    // Tetrahedron
+    mk(gx(), gy(), rnd(22,40), rnd(0.14,0.24), 'wire', { wt: 'tetra', rxs: rns(0.011), rys: rns(0.013) }),
+    // Nested squares
+    mk(gx(), gy(), rnd(30,50), rnd(0.13,0.22), 'nestedSq', { n: Math.floor(rnd(3, 6)) }),
+    mk(gx(), gy(), rnd(22,38), rnd(0.11,0.20), 'nestedSq', { n: Math.floor(rnd(3, 5)) }),
+    mk(gx(), gy(), rnd(16,30), rnd(0.10,0.18), 'nestedSq', { n: Math.floor(rnd(2, 5)) }),
+    // Starbursts
+    mk(gx(), gy(), rnd(26,46), rnd(0.11,0.20), 'burst', { n: Math.floor(rnd(8, 18)) }),
+    mk(gx(), gy(), rnd(20,36), rnd(0.10,0.18), 'burst', { n: Math.floor(rnd(10, 22)) }),
+    // Wave lines
+    mk(gx(), gy(), rnd(38,58), rnd(0.11,0.18), 'wave', { n: Math.floor(rnd(5, 9)) }),
+    mk(gx(), gy(), rnd(28,46), rnd(0.09,0.16), 'wave', { n: Math.floor(rnd(4, 8)) }),
+    // Concentric rings
+    mk(gx(), gy(), rnd(28,48), rnd(0.12,0.20), 'rings', { n: Math.floor(rnd(3, 7)) }),
+    mk(gx(), gy(), rnd(20,38), rnd(0.10,0.18), 'rings', { n: Math.floor(rnd(3, 6)) }),
+    // Simple polys
+    mk(gx(), gy(), rnd(14,28), rnd(0.08,0.15), 'poly', { n: 3 }),
+    mk(gx(), gy(), rnd(14,26), rnd(0.08,0.14), 'poly', { n: 6 }),
+    mk(gx(), gy(), rnd(12,22), rnd(0.07,0.13), 'poly', { n: 4 }),
+  ];
+}
+
+// ── GRID ─────────────────────────────────────────────────────────
+const GS = 48;
+function drawGrid() {
+  // Grid lines removed — shapes only
+}
+
+// ── ANIMATION LOOP ────────────────────────────────────────────────
+function wrap(v: number, sz: number, max: number) {
+  const p = sz * 2.5;
+  return ((v + sz) % (max + p) + (max + p)) % (max + p) - sz;
+}
+
+const RP = 200, RF = 5, RD = 0.87;
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= p.decay; p.x += p.vx; p.y += p.vy; p.vx *= 0.95; p.vy *= 0.95;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.life * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${accentRGB},${(p.life * 0.45).toFixed(3)})`; ctx.fill();
+  }
+
+  shapes.forEach(s => {
+    s.rx += s.rxs; s.ry += s.rys; s.rz += s.rzs; s.t += s.ts;
+    const dx = s.x - mx, dy = s.y - my, dsq = dx * dx + dy * dy;
+    if (dsq < RP * RP && dsq > 1) {
+      const d = Math.sqrt(dsq), str = (1 - d / RP) * RF;
+      s.pvx += (dx / d) * str * 0.07; s.pvy += (dy / d) * str * 0.07;
+    }
+    s.pvx *= RD; s.pvy *= RD;
+    s.x += s.bvx + s.pvx; s.y += s.bvy + s.pvy;
+    s.x = wrap(s.x, s.size * 2, canvas.width);
+    s.y = wrap(s.y, s.size * 2, canvas.height);
+
+    switch (s.kind) {
+      case 'iso':      drawIso(s);      break;
+      case 'wire':     drawWire(s);     break;
+      case 'nestedSq': drawNestedSq(s); break;
+      case 'burst':    drawBurst(s);    break;
+      case 'wave':     drawWave(s);     break;
+      case 'rings':    drawRings(s);    break;
+      case 'poly':     drawPoly(s);     break;
+    }
+  });
+
+  rafId = requestAnimationFrame(animate);
+}
+
+function resize() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  initShapes();
+}
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  const dx = mx - ltx, dy = my - lty;
+  if (dx * dx + dy * dy > 200) {
+    particles.push({ x: mx, y: my, vx: rns(1.5), vy: rns(1.5), life: 0.7 + Math.random() * 0.3, decay: 0.02 + Math.random() * 0.02 });
+    if (particles.length > 100) particles.shift();
+    ltx = mx; lty = my;
+  }
+});
+
+window.addEventListener('resize', resize);
+
+// astro:page-load fires on initial load AND after every navigation.
+// Re-grab the swapped canvas, restart a single animation loop.
+function setup() {
+  const el = document.getElementById('bg-canvas') as HTMLCanvasElement | null;
+  if (!el) return;
+  canvas = el;
+  ctx = canvas.getContext('2d')!;
+  resize();
+  cancelAnimationFrame(rafId);
+  animate();
+}
+
+document.addEventListener('astro:page-load', setup);
+</script>
