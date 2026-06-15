@@ -1,0 +1,275 @@
+---
+import { useTranslations } from '../i18n/utils';
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<section id="hero">
+  <div class="hero-content container">
+    <div class="hero-label">// {t.hero.label}</div>
+    <h1 class="hero-name" id="hero-name" aria-label="P3RIK"></h1>
+    <p class="hero-sub" id="hero-sub" aria-label={t.hero.subtitle} data-subtitle={t.hero.subtitle}></p>
+    <div class="hero-actions">
+      <a href="#projects" class="hero-cta">{t.hero.cta}</a>
+      <a href="#contact" class="hero-secondary">{t.hero.secondary}</a>
+    </div>
+
+    <div class="corner tl" aria-hidden="true"></div>
+    <div class="corner tr" aria-hidden="true"></div>
+    <div class="corner bl" aria-hidden="true"></div>
+    <div class="corner br" aria-hidden="true"></div>
+  </div>
+</section>
+
+<style>
+  #hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    padding-top: 60px;
+  }
+
+  .hero-content {
+    position: relative;
+    padding-top: 60px;
+    padding-bottom: 80px;
+  }
+
+  .hero-label {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--color-accent);
+    letter-spacing: 0.05em;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.2s forwards;
+  }
+
+  .hero-name {
+    font-size: clamp(72px, 13vw, 148px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    min-height: 1.05em;
+    color: var(--color-text);
+    margin-bottom: 28px;
+    display: flex;
+    align-items: flex-end;
+    gap: 0;
+  }
+
+  :global(.hero-name .char) {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(60px) rotate(4deg);
+    animation: charDrop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .hero-sub {
+    font-family: var(--font-mono);
+    font-size: clamp(13px, 1.8vw, 17px);
+    color: var(--color-muted);
+    letter-spacing: 0.03em;
+    margin-bottom: 52px;
+    min-height: 1.5em;
+    opacity: 0;
+    animation: fadeIn 0.1s 0.9s forwards;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 1.8s forwards;
+  }
+
+  .hero-cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 28px;
+    border: 1px solid var(--color-accent);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    position: relative;
+    overflow: hidden;
+    transition: color 0.28s ease;
+  }
+
+  .hero-cta::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-accent);
+    transform: translateX(-101%);
+    transition: transform 0.28s ease;
+    z-index: -1;
+  }
+
+  .hero-cta:hover::before {
+    transform: translateX(0);
+  }
+
+  .hero-cta:hover {
+    color: var(--color-accent-contrast);
+  }
+
+  .hero-secondary {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    padding-bottom: 2px;
+    border-bottom: 1px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .hero-secondary:hover {
+    color: var(--color-text);
+    border-color: var(--color-border);
+  }
+
+  /* Pixel corner decorations */
+  .corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+  }
+
+  .corner::before,
+  .corner::after {
+    content: '';
+    position: absolute;
+    background: var(--color-accent);
+    opacity: 0.45;
+  }
+
+  .corner::before {
+    width: 1.5px;
+    height: 100%;
+    left: 0;
+    top: 0;
+  }
+
+  .corner::after {
+    width: 100%;
+    height: 1.5px;
+    left: 0;
+    top: 0;
+  }
+
+  .corner.tl { top: 0; left: -4px; }
+  .corner.tr { top: 0; right: -4px; transform: scaleX(-1); }
+  .corner.bl { bottom: 0; left: -4px; transform: scaleY(-1); }
+  .corner.br { bottom: 0; right: -4px; transform: scale(-1); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes charDrop {
+    to { opacity: 1; transform: translateY(0) rotate(0deg); }
+  }
+
+  @keyframes fadeIn {
+    to { opacity: 1; }
+  }
+
+  @media (max-width: 768px) {
+    .hero-actions {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>
+
+<script>
+  import { prepareWithSegments, measureNaturalWidth } from '@chenglou/pretext';
+
+  const NAME = 'P3RIK';
+
+  async function initHero() {
+    const heroName = document.getElementById('hero-name');
+    const heroSub = document.getElementById('hero-sub');
+    if (!heroName || !heroSub) return;
+
+    const SUBTITLE = heroSub.dataset.subtitle ?? '';
+    heroName.textContent = '';
+
+    // Measure font size from rendered element
+    const computedSize = parseInt(getComputedStyle(heroName).fontSize, 10) || 96;
+    const fontSpec = `700 ${computedSize}px "Space Grotesk"`;
+
+    // Wait for font to be ready for accurate measurement
+    try {
+      await document.fonts.load(fontSpec);
+    } catch {
+      // proceed with fallback metrics
+    }
+
+    // Use pretext to prepare text with segment data
+    const prepared = prepareWithSegments(NAME, fontSpec);
+    // measureNaturalWidth gives the exact rendered width (handles ligatures, kerning)
+    const _totalWidth = measureNaturalWidth(prepared);
+
+    // Animate each character with staggered CSS animation
+    const segments = prepared.segments;
+    segments.forEach((seg, i) => {
+      const span = document.createElement('span');
+      span.className = 'char';
+      span.textContent = seg;
+      span.style.animationDelay = `${0.35 + i * 0.07}s`;
+      heroName.appendChild(span);
+    });
+
+    // Typewriter subtitle
+    heroSub.style.opacity = '1';
+    let charIndex = 0;
+    const typeInterval = setInterval(() => {
+      if (charIndex <= SUBTITLE.length) {
+        heroSub.textContent = SUBTITLE.slice(0, charIndex);
+        charIndex++;
+      } else {
+        clearInterval(typeInterval);
+      }
+    }, 42);
+  }
+
+  // Scroll parallax + fade. Nodes re-queried per page load because
+  // ClientRouter swaps the hero on navigation.
+  let heroSection: HTMLElement | null = null;
+  let heroContent: HTMLElement | null = null;
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!heroSection || !heroContent) return;
+      const scrollY = window.scrollY;
+      const heroHeight = heroSection.offsetHeight;
+      if (scrollY < heroHeight) {
+        const progress = scrollY / heroHeight;
+        heroContent.style.transform = `translateY(${scrollY * 0.25}px)`;
+        heroContent.style.opacity = `${1 - progress * 1.4}`;
+      }
+    },
+    { passive: true }
+  );
+
+  function setup() {
+    heroSection = document.getElementById('hero');
+    heroContent = heroSection?.querySelector('.hero-content') as HTMLElement | null;
+    initHero();
+  }
+
+  // Fires on initial load AND after every navigation.
+  document.addEventListener('astro:page-load', setup);
+</script>

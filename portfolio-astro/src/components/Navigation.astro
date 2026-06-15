@@ -1,0 +1,256 @@
+---
+import { useTranslations, localizedPath } from '../i18n/utils';
+import { languages, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const localeEntries = Object.entries(languages) as [Lang, string][];
+---
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href={localizedPath(lang, '/')} class="nav-logo">P3RIK</a>
+    <div class="nav-right">
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#about" class="nav-link">{t.nav.about}</a>
+        <a href="#experience" class="nav-link">{t.nav.experience}</a>
+        <a href="#projects" class="nav-link">{t.nav.work}</a>
+        <a href="#contact" class="nav-link">{t.nav.contact}</a>
+      </nav>
+
+      <div class="nav-langs" aria-label={t.nav.langLabel}>
+        {localeEntries.map(([code, label]) => (
+          <a
+            href={localizedPath(code, '/')}
+            class:list={['nav-lang', { active: code === lang }]}
+            aria-current={code === lang ? 'true' : undefined}
+          >{label}</a>
+        ))}
+      </div>
+
+      <button
+        id="theme-toggle"
+        class="theme-toggle"
+        type="button"
+        aria-label={t.nav.toLight}
+        data-to-light={t.nav.toLight}
+        data-to-dark={t.nav.toDark}
+      >
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="nav-progress" id="nav-progress" aria-hidden="true"></div>
+</header>
+
+<style>
+  .nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: var(--color-nav-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--color-border);
+    transition: background-color 0.4s ease;
+  }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .nav-langs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-lang {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--color-muted);
+    padding: 2px 4px;
+    transition: color 0.2s;
+  }
+
+  .nav-lang:hover {
+    color: var(--color-text);
+  }
+
+  .nav-lang.active {
+    color: var(--color-accent);
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: none;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .theme-toggle:hover {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  /* Show moon in dark theme (offer light), sun in light theme (offer dark) */
+  .theme-toggle .icon-sun { display: none; }
+  .theme-toggle .icon-moon { display: block; }
+  :root[data-theme='light'] .theme-toggle .icon-sun { display: block; }
+  :root[data-theme='light'] .theme-toggle .icon-moon { display: none; }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    height: 60px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .nav-logo {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    color: var(--color-accent);
+    transition: opacity 0.2s;
+  }
+
+  .nav-logo:hover {
+    opacity: 0.7;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 36px;
+  }
+
+  .nav-link {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    transition: color 0.2s;
+    position: relative;
+  }
+
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 0;
+    height: 1px;
+    background: var(--color-accent);
+    transition: width 0.2s ease;
+  }
+
+  .nav-link:hover {
+    color: var(--color-text);
+    animation: glitch 0.25s steps(2) 1;
+  }
+
+  .nav-link:hover::after {
+    width: 100%;
+  }
+
+  @keyframes glitch {
+    0%   { text-shadow: -2px 0 var(--color-accent), 2px 0 rgba(255, 0, 200, 0.4); }
+    33%  { text-shadow: 2px 0 var(--color-accent), -2px 0 rgba(0, 200, 255, 0.4); }
+    66%  { text-shadow: -1px 0 rgba(0, 200, 255, 0.6), 1px 0 rgba(255, 0, 200, 0.4); }
+    100% { text-shadow: none; }
+  }
+
+  .nav-progress {
+    height: 2px;
+    background: var(--color-accent);
+    width: 0%;
+    transition: width 0.08s linear;
+    opacity: 0.7;
+  }
+
+  @media (max-width: 768px) {
+    .nav-inner {
+      padding: 0 24px;
+    }
+
+    .nav-right {
+      gap: 16px;
+    }
+
+    .nav-links {
+      display: none;
+    }
+
+    .nav-langs {
+      gap: 4px;
+    }
+  }
+</style>
+
+<script>
+  // Re-queried per page load (ClientRouter swaps the nav on navigation).
+  let progress = document.getElementById('nav-progress');
+
+  function updateProgress() {
+    if (!progress) return;
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+    progress.style.width = `${pct}%`;
+  }
+
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  document.addEventListener('astro:page-load', () => {
+    progress = document.getElementById('nav-progress');
+    updateProgress();
+  });
+
+  // ── Theme toggle ───────────────────────────────────────────────
+  function syncToggleLabel(btn: HTMLButtonElement) {
+    const isLight = document.documentElement.dataset.theme === 'light';
+    const label = isLight ? btn.dataset.toDark : btn.dataset.toLight;
+    if (label) btn.setAttribute('aria-label', label);
+  }
+
+  function bindThemeToggle() {
+    const btn = document.getElementById('theme-toggle') as HTMLButtonElement | null;
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = 'true';
+    syncToggleLabel(btn);
+    btn.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+      if (next === 'light') root.dataset.theme = 'light';
+      else root.removeAttribute('data-theme');
+      try { localStorage.setItem('theme', next); } catch {}
+      syncToggleLabel(btn);
+      // Let canvas/visuals re-read CSS variables.
+      window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
+    });
+  }
+
+  bindThemeToggle();
+  document.addEventListener('astro:page-load', bindThemeToggle);
+</script>

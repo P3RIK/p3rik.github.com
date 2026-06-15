@@ -1,0 +1,146 @@
+---
+import { useTranslations } from '../i18n/utils';
+import { contactLinks as links, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<section id="contact">
+  <div class="container">
+    <div class="contact-inner">
+      <div class="contact-header reveal">
+        <div class="section-label">// 04 — {t.contact.label}</div>
+        <h2 class="section-title">{t.contact.titleLine1}<br />{t.contact.titleLine2}</h2>
+      </div>
+
+      <div class="contact-links">
+        {links.map((link, i) => (
+          <a
+            href={link.url}
+            class="contact-link reveal"
+            style={`--delay: ${i * 0.1}s`}
+            target={link.url.startsWith('http') ? '_blank' : undefined}
+            rel={link.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+          >
+            <span class="link-label">{link.label}</span>
+            <span class="link-handle">{link.handle}</span>
+            <svg class="link-arrow" width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M4 16L16 4M16 4H8M16 4V12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="container">
+    <span class="footer-text">
+      {t.contact.footerPrefix} <a href="https://astro.build" target="_blank" rel="noopener">Astro</a> &amp; <a href="https://github.com/chenglou/pretext" target="_blank" rel="noopener">pretext</a> — Maksym Perepelytsia 2025
+    </span>
+  </div>
+</footer>
+
+<style>
+  #contact {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .contact-inner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  .contact-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-top: 80px;
+  }
+
+  .contact-link {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--color-border);
+    transition: padding-left 0.25s ease, border-color 0.2s;
+    transition-delay: var(--delay, 0s);
+  }
+
+  .contact-link:first-child {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .contact-link:hover {
+    padding-left: 12px;
+    border-bottom-color: var(--color-border-strong);
+  }
+
+  .link-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    width: 80px;
+    flex-shrink: 0;
+  }
+
+  .link-handle {
+    font-size: 16px;
+    color: var(--color-text);
+    flex: 1;
+  }
+
+  .link-arrow {
+    color: var(--color-muted);
+    transition: transform 0.2s ease, color 0.2s;
+    flex-shrink: 0;
+  }
+
+  .contact-link:hover .link-arrow {
+    transform: translate(3px, -3px);
+    color: var(--color-text);
+  }
+
+  .site-footer {
+    border-top: 1px solid var(--color-border);
+    padding: 28px 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .footer-text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+  }
+
+  .footer-text a {
+    color: var(--color-muted);
+    border-bottom: 1px solid var(--color-border);
+    transition: color 0.2s;
+  }
+
+  .footer-text a:hover {
+    color: var(--color-text);
+  }
+
+  @media (max-width: 768px) {
+    .contact-inner {
+      grid-template-columns: 1fr;
+      gap: 40px;
+    }
+
+    .contact-links {
+      padding-top: 0;
+    }
+  }
+</style>
