@@ -10,15 +10,20 @@ const localeEntries = Object.entries(languages) as [Lang, string][];
 
 <header class="nav">
   <div class="nav-inner">
-    <a href={localizedPath(lang, '/')} class="nav-logo">P3RIK</a>
-    <div class="nav-right">
+    <div class="nav-left">
+      <a href={localizedPath(lang, '/')} class="nav-logo" aria-label="P3RIK — home">
+        <img src="/logo.svg" alt="P3RIK" width="48" height="31" />
+      </a>
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#about" class="nav-link">{t.nav.about}</a>
+        <a href="#services" class="nav-link">{t.nav.services}</a>
         <a href="#experience" class="nav-link">{t.nav.experience}</a>
+        <a href="#education" class="nav-link">{t.nav.education}</a>
         <a href="#projects" class="nav-link">{t.nav.work}</a>
         <a href="#contact" class="nav-link">{t.nav.contact}</a>
       </nav>
-
+    </div>
+    <div class="nav-right">
       <div class="nav-langs" aria-label={t.nav.langLabel}>
         {localeEntries.map(([code, label]) => (
           <a
@@ -62,6 +67,18 @@ const localeEntries = Object.entries(languages) as [Lang, string][];
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--color-border);
     transition: background-color 0.4s ease;
+    /* Own compositor layer — stops the backdrop-filter repaint lag that made
+       the fixed header drift/jump during scroll on mobile. */
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  .nav-left {
+    display: flex;
+    align-items: center;
+    gap: 40px;
   }
 
   .nav-right {
@@ -128,12 +145,20 @@ const localeEntries = Object.entries(languages) as [Lang, string][];
   }
 
   .nav-logo {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    color: var(--color-accent);
+    display: inline-flex;
+    align-items: center;
     transition: opacity 0.2s;
+  }
+
+  .nav-logo img {
+    height: 30px;
+    width: auto;
+    display: block;
+  }
+
+  /* Logo art is white-on-transparent — invert for the light theme. */
+  :root[data-theme='light'] .nav-logo img {
+    filter: invert(1);
   }
 
   .nav-logo:hover {
@@ -172,6 +197,14 @@ const localeEntries = Object.entries(languages) as [Lang, string][];
   }
 
   .nav-link:hover::after {
+    width: 100%;
+  }
+
+  .nav-link.active {
+    color: var(--color-accent);
+  }
+
+  .nav-link.active::after {
     width: 100%;
   }
 
@@ -226,6 +259,54 @@ const localeEntries = Object.entries(languages) as [Lang, string][];
     progress = document.getElementById('nav-progress');
     updateProgress();
   });
+
+  // ── Scroll-spy: highlight the nav link of the section in view ───
+  let spyObserver: IntersectionObserver | null = null;
+
+  function setupScrollSpy() {
+    spyObserver?.disconnect();
+
+    const links = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>('.nav-link')
+    );
+    // Map section id -> link, keep only sections that exist on the page.
+    const linkById = new Map<string, HTMLAnchorElement>();
+    for (const link of links) {
+      const id = link.getAttribute('href')?.replace(/^#/, '');
+      if (id && document.getElementById(id)) linkById.set(id, link);
+    }
+    if (!linkById.size) return;
+
+    const visible = new Set<string>();
+
+    spyObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target.id);
+          else visible.delete(entry.target.id);
+        }
+        // Highlight the topmost visible section.
+        let activeId: string | null = null;
+        let top = Infinity;
+        for (const id of visible) {
+          const y = document.getElementById(id)!.getBoundingClientRect().top;
+          if (y < top) { top = y; activeId = id; }
+        }
+        for (const [id, link] of linkById) {
+          link.classList.toggle('active', id === activeId);
+        }
+      },
+      // Trigger when a section crosses the upper third of the viewport.
+      { rootMargin: '-30% 0px -60% 0px', threshold: 0 }
+    );
+
+    for (const id of linkById.keys()) {
+      spyObserver.observe(document.getElementById(id)!);
+    }
+  }
+
+  setupScrollSpy();
+  document.addEventListener('astro:page-load', setupScrollSpy);
 
   // ── Theme toggle ───────────────────────────────────────────────
   function syncToggleLabel(btn: HTMLButtonElement) {
